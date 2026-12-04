@@ -23,6 +23,25 @@ import java.util.Map;
 public final class ProbeEngine {
 
     private static final int BIT_CEILING = 256;
+    private static final int HARD_CEILING = 65535;
+
+    /**
+     * 常见工业设备的地址先验窗口（0 基）。
+     *
+     * <p>依据：本项目三台手册设备的实测布局 + 常见 PLC/仪表分布。
+     * 用一组窗口代替"单一扫描上限"，是因为真实设备的测量区可以落在任意高处——
+     * 华为 SUN2000 的信息区在 30000、运行数据在 32000，任何 3200/8500 这种单一上限都会整台漏掉。</p>
+     */
+    private static final int[][] REG_WINDOWS = {
+            {0, 999},         // 仪表/PLC 常用低地址区（ACR 0x0000–0x0042）
+            {3000, 3999},     // 逆变器/传感器 3000 段
+            {4000, 4300},     // 电能区 0x101E 段（DTSU666 4126 起）
+            {8000, 8400},     // 0x2000 段（DTSU666 测量区 8192 起）
+            {10000, 10250},   // 万位段
+            {20000, 20300},   // 2 万位段
+            {30000, 30120},   // SUN2000 信息区
+            {32000, 32160}    // SUN2000 状态与运行数据区
+    };
 
     private final Planner planner;
     private final int ceiling;
@@ -98,8 +117,21 @@ public final class ProbeEngine {
     private void mapAddresses(ProbeCtx ctx) {
         AddressMapper mapper = new AddressMapper(ctx);
         for (int fc : new ArrayList<>(ctx.supportedFcs())) {
-            int cel = (fc == 1 || fc == 2) ? BIT_CEILING : ceiling;
-            ctx.setRanges(fc, mapper.map(fc, cel));
+            if (fc == 1 || fc == 2) {
+                ctx.setRanges(fc, mapper.mapIn(fc, 0, BIT_CEILING));
+                continue;
+            }
+            // 按"常见设备地址先验"逐窗扫描，而不是从 0 一路扫到单一上限。
+            // 真实设备的测量区可能落在 0 / 0x2000 / 30000 / 32000 等任意高处，
+            // 用一个 ceiling 数字兜住所有机型是不可能的（SUN2000 就在 30000 以上）。
+            List<Range> all = new ArrayList<>();
+            for (int[] w : REG_WINDOWS) {
+                if (ctx.budget().exhausted()) {
+                    break;
+                }
+                all.addAll(mapper.mapIn(fc, w[0], Math.min(w[1], HARD_CEILING)));
+            }
+            ctx.setRanges(fc, all);
         }
         ctx.mergeRanges();
     }
