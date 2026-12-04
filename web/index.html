@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>设备接入调试 Agent</title>
+<style>
+  :root{
+    --bg:#0f1419; --panel:#161c23; --panel2:#1b232c; --line:#26313c;
+    --text:#d7dee6; --dim:#7d8b9a; --accent:#4dd4c0; --accent2:#5aa9f0;
+    --good:#4dd4c0; --warn:#e8b34a; --bad:#e8646a;
+    --mono:ui-monospace,"Cascadia Mono","JetBrains Mono",Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:14px/1.6 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  a{color:var(--accent2)}
+  header{padding:22px 28px 16px;border-bottom:1px solid var(--line);
+         display:flex;flex-wrap:wrap;gap:18px;align-items:baseline}
+  header h1{margin:0;font-size:19px;font-weight:600;letter-spacing:.3px}
+  header .sub{color:var(--dim);font-size:12.5px}
+  .wrap{padding:18px 28px 40px;max-width:1500px}
+  .stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+        padding:10px 16px;min-width:118px}
+  .stat b{display:block;font:600 20px/1.2 var(--mono);color:var(--accent)}
+  .stat span{color:var(--dim);font-size:12px}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+  button{background:var(--panel2);color:var(--text);border:1px solid var(--line);
+         border-radius:8px;padding:8px 15px;font-size:13px;cursor:pointer;transition:.15s}
+  button:hover{border-color:var(--accent);color:var(--accent)}
+  button.primary{background:rgba(77,212,192,.12);border-color:rgba(77,212,192,.45);color:var(--accent)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .grid{display:grid;grid-template-columns:330px 1fr;gap:16px;align-items:start}
+  @media (max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .card>h2{margin:0;padding:11px 16px;font-size:13px;font-weight:600;color:var(--dim);
+           border-bottom:1px solid var(--line);letter-spacing:.5px}
+  .card .body{padding:8px}
+  .dev{display:flex;justify-content:space-between;align-items:center;gap:10px;
+       padding:9px 10px;border-radius:8px;cursor:pointer}
+  .dev:hover{background:var(--panel2)}
+  .dev.active{background:rgba(77,212,192,.10);outline:1px solid rgba(77,212,192,.35)}
+  .dev .k{font:12.5px var(--mono);color:var(--accent2)}
+  .dev .s{color:var(--dim);font-size:11.5px}
+  .tag{font-size:11px;padding:1px 7px;border-radius:20px;border:1px solid var(--line);color:var(--dim)}
+  .pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px}
+  .ok{background:rgba(77,212,192,.14);color:var(--good)}
+  .ng{background:rgba(232,100,106,.14);color:var(--bad)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{color:var(--dim);font-weight:500;font-size:11.5px;letter-spacing:.4px}
+  td.num{font-family:var(--mono);text-align:right}
+  tbody tr:hover{background:var(--panel2)}
+  .scroll{max-height:520px;overflow:auto}
+  .empty{color:var(--dim);text-align:center;padding:34px 10px;font-size:13px}
+  .err{color:var(--bad);padding:14px;font-family:var(--mono);font-size:12.5px;white-space:pre-wrap}
+  form.real{display:flex;gap:8px;padding:10px 12px;flex-wrap:wrap;align-items:center;
+            border-top:1px solid var(--line);background:var(--panel2)}
+  input{background:var(--bg);border:1px solid var(--line);color:var(--text);
+        border-radius:7px;padding:7px 10px;font:12.5px var(--mono);width:120px}
+  input::placeholder{color:#55616e}
+  .hint{color:var(--dim);font-size:11.5px;padding:0 16px 10px}
+  .spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line);
+        border-top-color:var(--accent);border-radius:50%;animation:r .7s linear infinite;
+        vertical-align:-2px;margin-right:7px}
+  @keyframes r{to{transform:rotate(360deg)}}
+  footer{color:var(--dim);font-size:11.5px;padding:0 28px 30px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>设备接入调试 Agent</h1>
+  <div class="sub">盲探式 Modbus 点表生成 · 只给 IP:port，自己摸出从站/功能码/地址/类型 · Java 21 零依赖</div>
+</header>
+
+<div class="wrap">
+
+  <div class="stats" id="stats">
+    <div class="stat"><b id="s-tpl">–</b><span>设备识别</span></div>
+    <div class="stat"><b id="s-loose">–</b><span>点覆盖</span></div>
+    <div class="stat"><b id="s-strict">–</b><span>严格正确</span></div>
+    <div class="stat"><b id="s-speed">–</b><span>帧数加速</span></div>
+  </div>
+
+  <div class="bar">
+    <button class="primary" id="btn-eval">跑完整评测</button>
+    <button id="btn-devices">刷新设备列表</button>
+    <span class="sub" id="status" style="align-self:center;color:var(--dim)"></span>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>模拟设备</h2>
+      <div class="body" id="devices"><div class="empty">加载中…</div></div>
+      <form class="real" id="real-form">
+        <input id="host" placeholder="真机 IP" autocomplete="off">
+        <input id="port" placeholder="502" value="502" style="width:70px">
+        <button type="submit">探测真机</button>
+      </form>
+      <div class="hint">只读探测，不会写入任何寄存器</div>
+    </div>
+
+    <div class="card">
+      <h2 id="panel-title">识别结果</h2>
+      <div class="scroll" id="panel">
+        <div class="empty">左侧点一台设备，或直接跑完整评测</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>数据全部来自本机模拟从站，可复现 · 命令行等价于 <code>run.cmd eval</code></footer>
+
+<script>
+const $ = s => document.querySelector(s);
+const fmt = (a, b) => b ? (a / b).toFixed(0) + '%' : '–';
+
+function setStatus(html) { $('#status').innerHTML = html; }
+function esc(s) { return String(s ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+
+async function getJson(url) {
+  const r = await fetch(url);
+  const t = await r.text();
+  let d;
+  try { d = JSON.parse(t); } catch { throw new Error(t.slice(0, 300)); }
+  if (d && d.error) throw new Error(d.error);
+  return d;
+}
+
+let retried = 0;
+
+async function loadDevices() {
+  const box = $('#devices');
+  try {
+    const list = await getJson('/api/devices');
+    box.innerHTML = list.map(d => `
+      <div class="dev" data-key="${esc(d.key)}">
+        <div>
+          <div class="k">${esc(d.key)}</div>
+          <div class="s">${esc(d.source)}</div>
+        </div>
+        <span class="tag">${esc(d.template)}</span>
+      </div>`).join('');
+    box.querySelectorAll('.dev').forEach(el => {
+      el.onclick = () => probe(el.dataset.key, el);
+    });
+  } catch (e) {
+    if (retried++ < 15) {
+      box.innerHTML = `<div class="empty"><span class="spin"></span>等待服务启动…</div>`;
+      setTimeout(loadDevices, 1000);
+      return;
+    }
+    box.innerHTML = `<div class="err">${esc(e.message)}</div>`;
+  }
+}
+
+async function probe(key, el) {
+  document.querySelectorAll('.dev').forEach(x => x.classList.remove('active'));
+  if (el) el.classList.add('active');
+  $('#panel-title').textContent = '识别结果 · ' + key;
+  $('#panel').innerHTML = `<div class="empty"><span class="spin"></span>探测中…</div>`;
+  try {
+    const d = await getJson('/api/probe?key=' + encodeURIComponent(key));
+    renderPoints(d);
+  } catch (e) {
+    $('#panel').innerHTML = `<div class="err">${esc(e.message)}</div>`;
+  }
+}
+
+function renderPoints(d) {
+  const rows = d.points.map(p => `
+    <tr>
+      <td class="num">${p.addr}</td>
+      <td class="num">${p.fc}</td>
+      <td>${esc(p.type)}</td>
+      <td>${esc(p.endian)}</td>
+      <td class="num">${p.scale}</td>
+      <td>${esc(p.code)}</td>
+      <td>${esc(p.unit || '')}</td>
+    </tr>`).join('');
+  $('#panel').innerHTML = `
+    <table>
+      <thead><tr><th>地址</th><th>FC</th><th>类型</th><th>字节序</th><th>系数</th><th>点名</th><th>单位</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="7" class="empty">没有识别出点</td></tr>'}</tbody>
+    </table>
+    <div class="hint">模板 <b style="color:var(--accent)">${esc(d.template)}</b> ·
+      ${d.points.length} 个点 · ${d.frames} 帧 · ${d.ms} ms · 来源 ${esc(d.source)}</div>`;
+}
+
+async function runEval() {
+  const btn = $('#btn-eval');
+  btn.disabled = true;
+  setStatus('<span class="spin"></span>评测中，含暴力枚举基线，约 10 秒…');
+  try {
+    const d = await getJson('/api/eval');
+    const s = d.summary;
+    $('#s-tpl').textContent = s.tplOk + '/' + s.total;
+    $('#s-loose').textContent = fmt(s.loose, s.gt);
+    $('#s-strict').textContent = fmt(s.strict, s.gt);
+    $('#s-speed').textContent = (s.baseFrames / Math.max(1, s.frames)).toFixed(1) + 'x';
+    $('#panel-title').textContent = '完整评测';
+    const rows = d.rows.map(r => `
+      <tr>
+        <td>${esc(r.device)}</td>
+        <td class="s">${esc(r.source)}</td>
+        <td>${r.templateOk ? '<span class="pill ok">' + esc(r.actual) + '</span>'
+                           : '<span class="pill ng">' + esc(r.actual) + '</span>'}</td>
+        <td class="num">${r.gt}/${r.found}</td>
+        <td class="num">${r.strict}</td>
+        <td class="num">${r.loose}</td>
+        <td class="num">${r.frames}</td>
+        <td class="num">${r.baseFrames}</td>
+        <td class="num">${(r.baseFrames / Math.max(1, r.frames)).toFixed(1)}x</td>
+        <td class="num">${r.ms}ms</td>
+      </tr>`).join('');
+    $('#panel').innerHTML = `
+      <table>
+        <thead><tr><th>设备</th><th>来源</th><th>识别</th><th>真值/找到</th>
+          <th>严格</th><th>宽松</th><th>Agent帧</th><th>枚举帧</th><th>提速</th><th>耗时</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <div class="hint">严格 = 类型+字节序全对；宽松 = 位宽+字节序对</div>`;
+    setStatus('评测完成 · ' + new Date().toLocaleTimeString());
+  } catch (e) {
+    $('#panel').innerHTML = `<div class="err">${esc(e.message)}</div>`;
+    setStatus('失败');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+$('#btn-eval').onclick = runEval;
+$('#btn-devices').onclick = loadDevices;
+$('#real-form').onsubmit = async ev => {
+  ev.preventDefault();
+  const host = $('#host').value.trim();
+  if (!host) return;
+  const port = $('#port').value.trim() || '502';
+  $('#panel-title').textContent = '识别结果 · 真机 ' + host + ':' + port;
+  $('#panel').innerHTML = `<div class="empty"><span class="spin"></span>探测中…</div>`;
+  try {
+    const d = await getJson('/api/probe-real?host=' + encodeURIComponent(host) + '&port=' + encodeURIComponent(port));
+    renderPoints(d);
+  } catch (e) {
+    $('#panel').innerHTML = `<div class="err">${esc(e.message)}</div>`;
+  }
+};
+
+loadDevices();
+</script>
+</body>
+</html>
