@@ -86,6 +86,7 @@ public final class Main {
             }
 
             if (withEval) {
+                simulator.resetAll();
                 System.out.println("\n[eval] 与暴力枚举基线对照（枚举会真实发送每一帧）...");
                 List<Evaluator.Row> rows = Evaluator.run(devices, CEILING, true);
                 System.out.println();

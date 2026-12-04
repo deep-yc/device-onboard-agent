@@ -19,6 +19,13 @@ public final class Simulator implements AutoCloseable {
         return devices;
     }
 
+    /** 所有从站采样序号归零，用于"每次评测前回到同一起点"。 */
+    public void resetAll() {
+        for (ModbusSlave s : slaves) {
+            s.resetTick();
+        }
+    }
+
     public int running() {
         return slaves.size();
     }

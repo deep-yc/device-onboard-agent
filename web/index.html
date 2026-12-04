@@ -115,7 +115,7 @@
 
 <script>
 const $ = s => document.querySelector(s);
-const fmt = (a, b) => b ? (a / b).toFixed(0) + '%' : '–';
+const fmt = (a, b) => b ? Math.round(a * 100 / b) + '%' : '–';
 
 function setStatus(html) { $('#status').innerHTML = html; }
 function esc(s) { return String(s ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
@@ -249,6 +249,12 @@ $('#real-form').onsubmit = async ev => {
 };
 
 loadDevices();
+
+// 截图/演示用：?view=eval 自动跑评测；?probe=<key> 自动探测某台设备
+const params = new URLSearchParams(location.search);
+if (params.get('view') === 'eval') { runEval(); }
+const pk = params.get('probe');
+if (pk) { setTimeout(() => probe(pk, null), 250); }
 </script>
 </body>
 </html>
