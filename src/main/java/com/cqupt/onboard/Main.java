@@ -27,7 +27,7 @@ public final class Main {
 
     private static final String USAGE = """
             用法:
-              java -cp out com.cqupt.onboard.Main sim               启动模拟器并逐一盲探 8 台设备
+              java -cp out com.cqupt.onboard.Main sim               启动模拟器并逐一盲探 6 台设备
               java -cp out com.cqupt.onboard.Main eval              跑完整评测（含暴力枚举基线对照）
               java -cp out com.cqupt.onboard.Main probe <host> <port> [ceiling]
             """;
