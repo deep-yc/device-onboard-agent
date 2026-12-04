@@ -85,11 +85,12 @@ goto menu
 
 :doweb
 cls
-echo 正在启动网页界面，端口 8080 ...
-echo 浏览器会先打开并自动等待服务就绪；按 Ctrl+C 停止服务。
+echo 正在启动网页界面，端口 8080（首次约需 6 秒）...
+echo 浏览器会在服务真正就绪后自动打开；本窗口按 Ctrl+C 停止服务。
 echo.
-start "" http://127.0.0.1:8080/
+start "" powershell -NoProfile -WindowStyle Hidden -Command "for($i=0;$i -lt 60;$i++){ try { $c=New-Object Net.Sockets.TcpClient('127.0.0.1',8080); $c.Close(); Start-Process 'http://127.0.0.1:8080/'; exit } catch { Start-Sleep -Milliseconds 500 } }"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp out com.cqupt.onboard.Main web 8080
+if errorlevel 1 echo [错误] 服务异常退出，请把上面的报错发出来
 echo.
 if defined QUIET exit /b 0
 pause
