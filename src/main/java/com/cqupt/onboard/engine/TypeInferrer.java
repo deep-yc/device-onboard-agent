@@ -70,6 +70,11 @@ public final class TypeInferrer {
             if (p + stride > regs) {
                 break;
             }
+            if (looksLikeAscii(s1, p * 2)) {
+                // ASCII 字符串寄存器（机型/SN 这类 STR）：不产出数值点，逐寄存器跳过
+                p++;
+                continue;
+            }
             int addr = range.start() + p;
             points.add(new Point("P" + addr, "寄存器 " + addr, fc, addr,
                     b.type(), b.endian(), 1.0, 0.0, "", round(b.score())));
@@ -93,6 +98,40 @@ public final class TypeInferrer {
             values.put(addr, on ? 1.0 : 0.0);
         }
         return new InferResult(points, values);
+    }
+
+    /**
+     * 判断从 off 开始是否是一段 ASCII 字符串（厂商机型名、序列号这类 STR 寄存器）。
+     *
+     * <p>判据：30 字节窗口内出现连续 ≥4 个可打印字符，且其中至少含一个字母或 '-'、'.'。
+     * 单纯"字节落在 0x20–0x7E"不够——数值寄存器撞上这个区间的概率不低，
+     * 必须再要求出现字母，才算文本。</p>
+     *
+     * <p>命中后不产出数值点：工业场景里"说不知道"比"编一个数"安全。</p>
+     */
+    private static boolean looksLikeAscii(byte[] b, int off) {
+        int run = 0;
+        boolean alpha = false;
+        int end = Math.min(b.length, off + 32);
+        for (int i = off; i < end; i++) {
+            int c = b[i] & 0xFF;
+            if (c == 0x00) {
+                continue;                       // 字符串尾部的补零
+            }
+            if (c >= 0x20 && c <= 0x7E) {
+                run++;
+                if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '-' || c == '.') {
+                    alpha = true;
+                }
+                if (run >= 6 && alpha) {
+                    return true;
+                }
+            } else {
+                run = 0;
+                alpha = false;
+            }
+        }
+        return false;
     }
 
     private static double[] decode(byte[] b, int off, int w, RawType t, Endian e) {

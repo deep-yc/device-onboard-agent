@@ -1,0 +1,45 @@
+package com.cqupt.onboard.eval;
+
+import com.cqupt.onboard.engine.ProbeEngine;
+import com.cqupt.onboard.model.Point;
+import com.cqupt.onboard.model.ProbeResult;
+import com.cqupt.onboard.plan.DeterministicPlanner;
+import com.cqupt.onboard.sim.Devices;
+import com.cqupt.onboard.sim.Simulator;
+import com.cqupt.onboard.transport.ModbusTcpTransport;
+
+import java.util.List;
+
+/** 调试：只探一台设备，打印识别出的每个点，用于定位对齐/类型问题。 */
+public final class DebugOne {
+
+    private DebugOne() {
+    }
+
+    public static void main(String[] args) throws Exception {
+        String key = args.length > 0 ? args[0] : "M1-huawei-sun2000";
+        try (Simulator sim = new Simulator()) {
+            List<Devices.SimDevice> all = sim.startAll();
+            Devices.SimDevice target = all.stream().filter(d -> d.key().equals(key)).findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("no such device: " + key));
+            ProbeResult r;
+            try (ModbusTcpTransport t = new ModbusTcpTransport("127.0.0.1", target.port(), 1000, 2000)) {
+                r = new ProbeEngine(new DeterministicPlanner(), 8500).run(t);
+            }
+            System.out.println("template=" + r.template() + " frames=" + r.frames());
+            System.out.println("addr   fc type endian scale code");
+            for (Point p : r.points()) {
+                System.out.printf("%-6d %d  %-4s %-6s %.4f %s%n",
+                        p.addr(), p.fc(), p.type(), p.endian(), p.scale(), p.code());
+            }
+            System.out.println("--- ground truth ---");
+            for (Devices.SimDevice d : all) {
+                if (!d.key().equals(key)) {
+                    continue;
+                }
+                d.spec().regs().forEach(g -> System.out.printf("%-6d %d  %-4s %-6s %.4f %s%n",
+                        g.addr(), g.fc(), g.type(), g.endian(), g.scale(), g.code()));
+            }
+        }
+    }
+}
