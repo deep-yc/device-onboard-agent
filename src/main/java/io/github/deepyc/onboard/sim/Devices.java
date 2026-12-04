@@ -58,6 +58,8 @@ public final class Devices {
                 .reg(3, 32000, RawType.U16, Endian.AB, 1, "State1", "", 2, 0, 1)   // bit1=并网
                 .reg(3, 32002, RawType.U16, Endian.AB, 1, "State2", "", 3, 0, 1)   // 未锁 + PV 已连接
                 .reg(3, 32008, RawType.U16, Endian.AB, 1, "Alarm1", "", 0, 0, 1)   // 无告警
+                .reg(3, 32009, RawType.U16, Endian.AB, 1, "Alarm2", "", 0, 0, 1)   // 文档 §3 表项 16
+                .reg(3, 32010, RawType.U16, Endian.AB, 1, "Alarm3", "", 0, 0, 1)   // 文档 §3 表项 17
                 // ── PV 组串：电压 32014+2n，电流 32015+2n，n=1..4 ──
                 .reg(3, 32016, RawType.S16, Endian.AB, 0.1, "Pv1V", "V", 620.0, 8, 30_000)
                 .reg(3, 32017, RawType.S16, Endian.AB, 0.01, "Pv1I", "A", 8.5, 0.2, 20_000)
