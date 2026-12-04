@@ -35,6 +35,11 @@
 - [x] ASCII 字符串寄存器识别（含"必须出现数字"的收窄判据）
 - [x] 逆变器模板补零值告警字（32008–32010）
 - [x] 单设备逐点排查工具 `DebugOne`（`-Ddsh.debug.infer=true`）
+- [x] 一键启动 `start.cmd`（菜单 + 自动编译 + 非交互 `/q`）
+- [x] 本地网页界面 `web/index.html` + `WebServer`（JDK 自带 HttpServer，零依赖）
+- [x] 界面截图进 README（`docs/images/`）
+- [x] 评测采样归零 —— 命令行与网页的评测数字完全一致，且可重复
+- [x] GitHub 发布（MIT），`clone` 后双击 `start.cmd` 即可运行
 - [x] 博客初稿 `docs/blog/blind-modbus-probing.md`
 
 ---
