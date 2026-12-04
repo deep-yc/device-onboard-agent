@@ -84,6 +84,13 @@ public final class TypeInferrer {
                 break;
             }
             if (looksLikeAscii(s1, p * 2)) {
+                if (Boolean.getBoolean("dsh.debug.infer")) {
+                    StringBuilder h = new StringBuilder();
+                    for (int q = p * 2; q < Math.min(s1.length, p * 2 + 10); q++) {
+                        h.append(String.format(java.util.Locale.ROOT, "%02X ", s1[q] & 0xFF));
+                    }
+                    System.out.println("  ASCII skip addr=" + (range.start() + p) + " bytes=" + h);
+                }
                 // ASCII 字符串寄存器（机型/SN 这类 STR）：不产出数值点，逐寄存器跳过
                 p++;
                 continue;
@@ -124,24 +131,28 @@ public final class TypeInferrer {
      */
     private static boolean looksLikeAscii(byte[] b, int off) {
         int run = 0;
-        boolean alpha = false;
+        int digits = 0;
         int end = Math.min(b.length, off + 32);
         for (int i = off; i < end; i++) {
             int c = b[i] & 0xFF;
             if (c == 0x00) {
                 continue;                       // 字符串尾部的补零
             }
-            if (c >= 0x20 && c <= 0x7E) {
+            boolean textish = (c >= '0' && c <= '9')
+                    || (c >= 'A' && c <= 'Z')
+                    || (c >= 'a' && c <= 'z')
+                    || c == '-' || c == '.' || c == '_' || c == '/' || c == ':' || c == ' ';
+            if (textish) {
                 run++;
-                if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '-' || c == '.') {
-                    alpha = true;
+                if (c >= '0' && c <= '9') {
+                    digits++;
                 }
-                if (run >= 6 && alpha) {
+                if (run >= 6 && digits >= 1) {
                     return true;
                 }
             } else {
                 run = 0;
-                alpha = false;
+                digits = 0;
             }
         }
         return false;
