@@ -42,7 +42,10 @@ public final class TypeInferrer {
                 if (off + w * TRIPLE > s1.length) {
                     continue;
                 }
-                // 32 位量按字对齐：起始寄存器必须是偶数（Modbus 现场约定）
+                // 32 位量按字对齐：Modbus 现场约定。
+                // 注意：这只是**默认假设**，华为 SUN2000 的额定功率就在 30073（奇数地址），
+                // 所以这个假设一定会漏——正确做法是"偶对齐优先 + 失败后奇对齐重试"的两趟扫描，
+                // 见 TypeInferrer 类注释里的 TODO。
                 if (w == 4 && (p & 1) != 0) {
                     continue;
                 }
