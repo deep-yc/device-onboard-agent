@@ -1,5 +1,6 @@
 package com.cqupt.onboard.engine;
 
+import com.cqupt.onboard.frame.Endian;
 import com.cqupt.onboard.model.Point;
 import com.cqupt.onboard.model.RawType;
 
@@ -37,7 +38,7 @@ public final class Tagger {
             return new Tagged("输入寄存器传感器", nameSensor(registers), 0.7);
         }
         if (looksLikeInverterSignature(registers)) {
-            return new Tagged("光伏逆变器", nameInverter(registers), 0.78);
+            return new Tagged("光伏逆变器", fillZeroTemplate(nameInverter(registers), 32008, 32009, 32010), 0.78);
         }
         if (looksLikeMeter(registers, values)) {
             return new Tagged("三相多功能电表", nameMeter(registers, values), 0.85);
@@ -52,6 +53,31 @@ public final class Tagger {
             return new Tagged("通用 PLC", nameGeneric(registers), 0.5);
         }
         return new Tagged("UNRECOGNIZED", nameGeneric(registers), 0.3);
+    }
+
+    /**
+     * 模板补点：有些测点的值<b>恒为 0</b>，靠数值永远推不出来，只能由设备族模板给出。
+     *
+     * <p>典型例子是华为 SUN2000 的三个告警字 32008/32009/32010——设备正常时它们就是 0，
+     * 而相邻十几个寄存器也全是 0，从数据上完全不可区分。这类点必须"模板说它在哪，它就在哪"。</p>
+     *
+     * <p>只有在候选点已覆盖该地址（min ≤ addr ≤ max）时才补，避免凭空造出设备没有的地址。</p>
+     */
+    private static List<Point> fillZeroTemplate(List<Point> pts, int... addrs) {
+        int min = pts.stream().mapToInt(Point::addr).min().orElse(Integer.MAX_VALUE);
+        int max = pts.stream().mapToInt(Point::addr).max().orElse(Integer.MIN_VALUE);
+        java.util.Set<Integer> have = pts.stream().map(Point::addr)
+                .collect(java.util.stream.Collectors.toSet());
+        List<Point> out = new ArrayList<>(pts);
+        for (int a : addrs) {
+            if (have.contains(a) || a < min || a > max) {
+                continue;
+            }
+            out.add(new Point("Alarm" + (a - 32008 + 1), "告警字 " + a, 3, a,
+                    RawType.U16, Endian.AB, 1.0, 0.0, "", 0.4));
+        }
+        out.sort((x, y) -> Integer.compare(x.addr(), y.addr()));
+        return out;
     }
 
     /**
