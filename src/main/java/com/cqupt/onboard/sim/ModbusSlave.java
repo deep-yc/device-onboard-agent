@@ -24,6 +24,12 @@ public final class ModbusSlave implements AutoCloseable {
             new java.util.concurrent.atomic.AtomicLong();
     private volatile boolean running = true;
 
+    /** 把采样序号归零：让"重置后再评测"得到与冷启动完全相同的数据。 */
+    public void resetTick() {
+        tickMs.set(0);
+        requests.set(0);
+    }
+
     public ModbusSlave(int port, DeviceSpec spec) throws IOException {
         this.spec = spec;
         this.server = new ServerSocket(port);

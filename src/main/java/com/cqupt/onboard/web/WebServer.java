@@ -94,6 +94,7 @@ public final class WebServer implements AutoCloseable {
 
     private String evalJson() {
         try {
+            simulator.resetAll();
             List<Evaluator.Row> rows = Evaluator.run(devices, CEILING, true);
             StringBuilder sb = new StringBuilder("{\"rows\":[");
             int tplOk = 0;
