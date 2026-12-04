@@ -30,22 +30,32 @@ public final class AddressMapper {
     }
 
     public List<Range> map(int fc, int ceiling) {
+        return mapIn(fc, 0, ceiling);
+    }
+
+    /**
+     * 在 [lo, hi] 区间内做地址拓扑扫描。
+     *
+     * <p>先验窗口扫描（{@code ProbeEngine#REG_WINDOWS}）靠它逐窗推进，
+     * 这样扫描上限不再是一个"要么全对要么整台漏掉"的单一数字。</p>
+     */
+    public List<Range> mapIn(int fc, int lo, int hi) {
         List<Range> out = new ArrayList<>();
-        int addr = 0;
+        int addr = lo;
         int failStreak = 0;
-        while (addr <= ceiling && !ctx.budget().exhausted()) {
-            int qty = Math.min(BLOCK, ceiling - addr + 1);
+        while (addr <= hi && !ctx.budget().exhausted()) {
+            int qty = Math.min(BLOCK, hi - addr + 1);
             Response r = ctx.read(fc, addr, qty);
             if (r.ok()) {
                 int start = addr;
                 if (failStreak > 0) {
                     // 只有在发生过跳跃时才回退找真实起点，否则会原地打转
-                    int s = firstValid(fc, Math.max(0, addr - BLOCK * MAX_SKIP_BLOCKS), addr);
+                    int s = firstValid(fc, Math.max(lo, addr - BLOCK * MAX_SKIP_BLOCKS), addr);
                     if (s >= 0) {
                         start = s;
                     }
                 }
-                int run = longestRun(fc, start, ceiling);
+                int run = longestRun(fc, start, hi);
                 if (start + run <= addr) {
                     start = addr;
                     run = qty;
@@ -69,7 +79,7 @@ public final class AddressMapper {
                 addr += qty * Math.min(1 << failStreak, MAX_SKIP_BLOCKS);
                 continue;
             }
-            int run = longestRun(fc, first, ceiling);
+            int run = longestRun(fc, first, hi);
             if (run <= 0) {
                 addr = first + 1;
                 failStreak = 0;

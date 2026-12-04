@@ -36,12 +36,21 @@ public final class DeviceSpec {
     public record Coil(int fc, int addr, String code, java.util.function.LongPredicate on) {
     }
 
+    /**
+     * 一段固定字节（用于 ASCII 字符串寄存器，如华为 SUN2000 的机型/SN）。
+     *
+     * <p>字符串按每寄存器 2 个字符、高字节在前存放；不足偶数长度时末尾补 0x00。</p>
+     */
+    public record Literal(int fc, int addr, byte[] data) {
+    }
+
     private final String name;
     private final int unit;
     private final Map<Integer, List<Range>> valid = new LinkedHashMap<>();
     private final Map<Integer, List<Range>> zero = new LinkedHashMap<>();
     private final List<Reg> regs = new ArrayList<>();
     private final List<Coil> coils = new ArrayList<>();
+    private final List<Literal> literals = new ArrayList<>();
 
     public DeviceSpec(String name, int unit) {
         this.name = name;
@@ -66,6 +75,14 @@ public final class DeviceSpec {
 
     public DeviceSpec coil(int fc, int addr, String code, java.util.function.LongPredicate on) {
         coils.add(new Coil(fc, addr, code, on));
+        return this;
+    }
+
+    /** 写入一段 ASCII 字符串（每寄存器 2 字符，高字节在前，奇数长度补 0x00）。 */
+    public DeviceSpec literal(int fc, int addr, String ascii) {
+        byte[] raw = ascii.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        int len = raw.length + (raw.length % 2);
+        literals.add(new Literal(fc, addr, java.util.Arrays.copyOf(raw, len)));
         return this;
     }
 
@@ -116,6 +133,18 @@ public final class DeviceSpec {
                 continue;
             }
             writeReg(out, (r.addr() - addr) * 2, r, tick);
+        }
+        for (Literal l : literals) {
+            if (l.fc() != fc) {
+                continue;
+            }
+            for (int i = 0; i < l.data().length; i++) {
+                int a = l.addr() + i / 2;
+                if (a < addr || a >= addr + qty) {
+                    continue;
+                }
+                out[(a - addr) * 2 + (i % 2)] = l.data()[i];
+            }
         }
         return out;
     }

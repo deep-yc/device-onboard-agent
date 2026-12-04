@@ -36,6 +36,9 @@ public final class Tagger {
             }
             return new Tagged("输入寄存器传感器", nameSensor(registers), 0.7);
         }
+        if (looksLikeInverterSignature(registers)) {
+            return new Tagged("光伏逆变器", nameInverter(registers), 0.78);
+        }
         if (looksLikeMeter(registers, values)) {
             return new Tagged("三相多功能电表", nameMeter(registers, values), 0.85);
         }
@@ -49,6 +52,18 @@ public final class Tagger {
             return new Tagged("通用 PLC", nameGeneric(registers), 0.5);
         }
         return new Tagged("UNRECOGNIZED", nameGeneric(registers), 0.3);
+    }
+
+    /**
+     * 光伏逆变器签名：信息区在 3 万段、运行数据在 3.2 万段（华为 SUN2000 系列布局）。
+     *
+     * <p>与"FC04 + 3000 段"的合成逆变器是两种不同签名，各自独立判定——
+     * 模板匹配靠的是区域指纹，不是设备名。</p>
+     */
+    private static boolean looksLikeInverterSignature(List<Point> pts) {
+        boolean info = pts.stream().anyMatch(p -> p.addr() >= 30000 && p.addr() < 30200);
+        boolean run = pts.stream().anyMatch(p -> p.addr() >= 32000 && p.addr() < 32200);
+        return info && run;
     }
 
     /**
