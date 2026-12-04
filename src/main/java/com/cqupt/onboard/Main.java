@@ -29,6 +29,7 @@ public final class Main {
             用法:
               java -cp out com.cqupt.onboard.Main sim               启动模拟器并逐一盲探 6 台设备
               java -cp out com.cqupt.onboard.Main eval              跑完整评测（含暴力枚举基线对照）
+              java -cp out com.cqupt.onboard.Main web [port]        启动网页界面（默认 8080）
               java -cp out com.cqupt.onboard.Main probe <host> <port> [ceiling]
             """;
 
@@ -37,9 +38,28 @@ public final class Main {
         switch (cmd) {
             case "sim" -> sim(false);
             case "eval" -> sim(true);
+            case "web" -> web(args);
             case "probe" -> probe(args);
             default -> System.out.println(USAGE);
         }
+    }
+
+    /** 启动本地网页界面。只用 JDK 自带 HttpServer，无第三方依赖。 */
+    private static void web(String[] args) throws Exception {
+        int port = args.length > 1 ? Integer.parseInt(args[1]) : 8080;
+        com.cqupt.onboard.web.WebServer server;
+        try {
+            server = new com.cqupt.onboard.web.WebServer(port);
+        } catch (IOException | RuntimeException e) {
+            System.out.println("[web] 启动失败：" + e.getMessage());
+            System.out.println("      常见原因：已有一个实例在运行（模拟从站占用 15021–15026，或 HTTP 端口被占用）");
+            System.out.println("      处理：先关掉旧实例；或换端口 —— run.cmd web 8081");
+            return;
+        }
+        Runtime.getRuntime().addShutdownHook(new Thread(server::close));
+        System.out.println("[web] 已启动: " + server.url());
+        System.out.println("[web] 按 Ctrl+C 停止");
+        new java.util.concurrent.CountDownLatch(1).await();
     }
 
     private static void sim(boolean withEval) throws Exception {

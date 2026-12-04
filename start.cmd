@@ -27,6 +27,7 @@ echo    [1] 跑完整评测   6 台设备 + 暴力枚举对照   ^<-- 推荐
 echo    [2] 只跑模拟器   生成点表 JSON / SQL
 echo    [3] 接入真机     输入设备 IP 和端口
 echo    [4] 重新编译
+echo    [5] 打开网页界面   浏览器里点设备、看评测
 echo    [0] 退出
 echo.
 set "choice="
@@ -38,10 +39,11 @@ if "%choice%"=="1" goto doeval
 if "%choice%"=="2" goto dosim
 if "%choice%"=="3" goto doprobe
 if "%choice%"=="4" goto dorebuild
+if "%choice%"=="5" goto doweb
 if "%choice%"=="0" goto bye
 echo 无效的编号：%choice%
 if defined QUIET exit /b 2
-timeout /t 2 >nul
+ping -n 3 127.0.0.1 >nul
 goto menu
 
 :doeval
@@ -81,8 +83,18 @@ if defined QUIET exit /b 0
 pause
 goto menu
 
-:dorebuild
+:doweb
 cls
+echo 正在启动网页界面，端口 8080 ...
+echo 浏览器会先打开并自动等待服务就绪；按 Ctrl+C 停止服务。
+echo.
+start "" http://127.0.0.1:8080/
+java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp out com.cqupt.onboard.Main web 8080
+echo.
+if defined QUIET exit /b 0
+pause
+goto menu
+:dorebuildcls
 call build.cmd
 echo.
 if defined QUIET exit /b 0
@@ -95,7 +107,7 @@ echo.
 call build.cmd
 if errorlevel 1 goto buildfail
 if defined QUIET exit /b 0
-timeout /t 1 >nul
+ping -n 2 127.0.0.1 >nul
 if not "%~1"=="" (
   set "choice=%~1"
   goto dispatch
