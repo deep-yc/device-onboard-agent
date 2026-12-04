@@ -24,6 +24,12 @@ public final class DebugOne {
                     .orElseThrow(() -> new IllegalArgumentException("no such device: " + key));
             ProbeResult r;
             try (ModbusTcpTransport t = new ModbusTcpTransport("127.0.0.1", target.port(), 1000, 2000)) {
+                com.cqupt.onboard.engine.ProbeCtx ctx =
+                        new com.cqupt.onboard.engine.ProbeCtx(t, com.cqupt.onboard.model.Budget.defaults());
+                ctx.unit(target.spec().unit());
+                System.out.println("ranges fc3 [8000,8400] = "
+                        + new com.cqupt.onboard.engine.AddressMapper(ctx).mapIn(3, 8000, 8400));            }
+            try (ModbusTcpTransport t = new ModbusTcpTransport("127.0.0.1", target.port(), 1000, 2000)) {
                 r = new ProbeEngine(new DeterministicPlanner(), 8500).run(t);
             }
             System.out.println("template=" + r.template() + " frames=" + r.frames());

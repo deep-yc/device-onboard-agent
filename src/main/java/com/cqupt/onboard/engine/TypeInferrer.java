@@ -62,6 +62,16 @@ public final class TypeInferrer {
 
         List<Point> points = new ArrayList<>();
         Map<Integer, Double> values = new LinkedHashMap<>();
+        if (Boolean.getBoolean("dsh.debug.infer")) {
+            StringBuilder sb = new StringBuilder("infer fc=" + fc + " start=" + range.start()
+                    + " regs=" + regs + " best=");
+            for (int q = 0; q < Math.min(6, regs); q++) {
+                sb.append(q).append(':').append(best[q] == null ? "null"
+                        : best[q].type() + "/" + best[q].endian() + "/"
+                        + String.format(java.util.Locale.ROOT, "%.2f", best[q].score())).append(' ');
+            }
+            System.out.println(sb);
+        }
         int p = 0;
         while (p < regs) {
             Best b = best[p];
