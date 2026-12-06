@@ -1,5 +1,7 @@
 # 设备接入调试 Agent（盲探式点表生成）
 
+[![build](https://github.com/deep-yc/device-onboard-agent/actions/workflows/build.yml/badge.svg)](https://github.com/deep-yc/device-onboard-agent/actions/workflows/build.yml)
+
 > 只给一个 `IP:port`，自动摸清这是一台什么设备、支持哪些功能码、寄存器怎么排、数据是什么类型和字节序，最后生成一份能直接导入采集平台的点表 —— 并**回读验证**。
 
 给现场工程师用：新设备上电、说明书丢了、型号对不上，传统做法是翻手册 + 猜地址 + 试半天。这个工具把那段过程自动化了。
