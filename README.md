@@ -79,6 +79,8 @@ run.cmd probe 192.168.1.10 502 8500
 > PowerShell 用户可用 `.\build.ps1` / `.\run.ps1 sim`，需先 `Set-ExecutionPolicy -Scope Process Bypass`。
 > 仓库主推 `.cmd`，不受执行策略影响。
 
+单元测试：`mvn test`（JUnit 5，仅 test scope，运行时仍然是零第三方依赖）。
+
 ---
 
 ## 三、架构
