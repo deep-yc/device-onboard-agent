@@ -271,6 +271,17 @@ device-onboard-agent/
 1. 确认设备开的是 Modbus TCP（502 端口），不是 RTU-over-TCP 网关的特殊封装
 2. `run.cmd probe <ip> <port> 8500`
 3. 识别结果为空时，先确认从站号（默认扫 1–16、247）
-4. 生成的 `*.points.sql` 可导入采集平台点表（`device_id` 自行替换）
+4. 识别结果用 `POST /api/points/import` 导入采集平台（`power-collector`），先 dryRun 看报告：
+
+   ```bash
+   curl -X POST 'http://127.0.0.1:8080/api/points/import?dryRun=true' \
+        -H 'Content-Type: application/json' \
+        --data-binary @M2-chint-dtsu666.points.json
+   ```
+
+   会被拒并给出原因的三类点：**字节序不是 AB/ABCD**（采集侧固定大端）、
+   **类型 S32**（采集侧未实现）、**与现有点位地址重叠或同名但定义不同**
+   （后者需显式 `replace=true`）。`*.points.sql` 只是参考格式
+   （字段是 `device_id`/`scale`/`offset`），不要直接灌库。
 
 > ⚠️ 只读，但仍建议先在测试环境跑。真实工业设备对读频率敏感，不要在跑生产的设备上做大范围地址扫描。
